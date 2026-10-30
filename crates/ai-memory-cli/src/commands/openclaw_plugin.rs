@@ -331,6 +331,13 @@ function textFrom(value: unknown): string {{
   }}
 }}
 
+// OpenClaw gira fra sessioni (subagent, canali) con un prefisso fisso e isUser=false nella riga
+// d'intestazione. Conta solo l'inizio del prompt: un utente che cita la stringa più avanti resta catturato.
+function isRelayedInterSession(text: string): boolean {{
+  if (!text.startsWith("[Inter-session message]")) return false;
+  return /\bisUser=false\b/.test(text.split(/\r?\n/, 1)[0]);
+}}
+
 function sessionID(event: any, ctx: any): string | undefined {{
   const value = ctx?.sessionId ?? ctx?.sessionID ?? ctx?.sessionKey ?? event?.sessionId ?? event?.sessionID ?? event?.sessionKey;
   return typeof value === "string" && value.length > 0 ? value : undefined;
@@ -487,9 +494,9 @@ export default definePluginEntry({{
     api.on("before_prompt_build", async (event: any, ctx: any) => {{
       if (!sessionInScope(ctx)) return;
       rememberSession(event, ctx);
-      postHook("user-prompt", payload(event, ctx, {{
-        prompt: textFrom(event?.prompt ?? event?.userPrompt ?? event?.message ?? event?.messages?.at?.(-1)),
-      }}));
+      const prompt = textFrom(event?.prompt ?? event?.userPrompt ?? event?.message ?? event?.messages?.at?.(-1));
+      // Il testo girato da un'altra sessione non lo ha scritto l'utente: non si cattura, il contesto resta.
+      if (!isRelayedInterSession(prompt)) postHook("user-prompt", payload(event, ctx, {{ prompt }}));
 
       const id = sessionID(event, ctx);
       if (!id || handoffChecked.has(id)) return;
@@ -648,6 +655,9 @@ mod tests {
             "session_end must not regress to the sync fire-and-forget form: {plugin}"
         );
         assert!(plugin.contains("api.on(\"before_prompt_build\""));
+        // Il testo girato fra sessioni (isUser=false) non va in memoria come prompt dell'utente.
+        assert!(plugin.contains("function isRelayedInterSession(text: string): boolean {"));
+        assert!(plugin.contains("if (!isRelayedInterSession(prompt)) postHook(\"user-prompt\""));
         assert!(plugin.contains("api.on(\"before_tool_call\""));
         assert!(plugin.contains("api.on(\"after_tool_call\""));
         assert!(plugin.contains("api.on(\"before_compaction\""));
