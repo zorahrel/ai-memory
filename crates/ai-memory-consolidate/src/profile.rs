@@ -208,6 +208,10 @@ const SCRIPTED_PROMPT_MARKERS: &[&str] = &[
     "output exactly",
     "responda exatamente",
     "responder exatamente",
+    // Claude desktop: il primo prompt di una side session è il brief della sessione madre più il
+    // preambolo della app, non la persona. Il preambolo ha superato la soglia del profilo (31/10, 4 progetti).
+    "from the session that started this one",
+    "shared notes folder for this group of sessions",
 ];
 
 /// A marker sentence must also name an action, so "it always fails" is not a
@@ -4040,6 +4044,21 @@ mod tests {
         assert!(
             !looks_like_scripted_prompt("Please always reply with the failing test name"),
             "an ordinary prompt is not a scripted call"
+        );
+
+        // Il preambolo vero delle side session: la sua frase da sola passa il rilevatore, quindi a
+        // fermarla è il prompt riconosciuto come scritto da un programma.
+        let side_session = "Background (from the session that started this one):\nPulisci il repo.\n\n\
+            Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, \
+            leave hand-over notes or large findings there instead of pasting them into messages): \
+            /Users/someone/Library/Application Support/Claude/side-session-notes/local_0000";
+        assert!(
+            !detect_preferences(side_session).is_empty(),
+            "il controllo: la frase della app ha la forma di una preferenza"
+        );
+        assert!(
+            looks_like_scripted_prompt(side_session),
+            "il brief di una side session non è la persona"
         );
 
         // The control: the same shape, now scoped across projects, is what the
