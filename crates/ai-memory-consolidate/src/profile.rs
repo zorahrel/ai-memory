@@ -213,6 +213,12 @@ const SCRIPTED_PROMPT_MARKERS: &[&str] = &[
     // preambolo della app, non la persona. Il preambolo ha superato la soglia del profilo (31/10, 4 progetti).
     "from the session that started this one",
     "shared notes folder for this group of sessions",
+    // Topics: le card della kanban partono con il brief della board come prompt utente (Codex e Muse lo
+    // ricevono in "# Conversation so far"). Con i worktree contati come progetti diversi, 15 regole del brief
+    // hanno superato la soglia il 21/11 ed entravano a ogni avvio in tutti gli harness.
+    "you are an agent working one single task of a kanban board",
+    // Il banco exec-bench di usage-hub: compiti di prova in cartelle temporanee, chiusi da questa riga.
+    "finish your reply with a last line status done or status failed",
 ];
 
 /// A marker sentence must also name an action, so "it always fails" is not a
@@ -2861,6 +2867,25 @@ mod tests {
         assert!(
             looks_like_scripted_prompt(side_session),
             "il brief di una side session non è la persona"
+        );
+
+        // Il brief di una card di Topics e un compito del banco: frasi con la forma di una preferenza,
+        // scritte da un programma. Il prompt intero si riconosce dal marcatore, in qualunque punto stia.
+        let card = "# Conversation so far\n\n## Context\nYou are an agent working ONE SINGLE task of a Kanban board, \
+            in the current working directory, up to the `review` state.\n- You NEVER do a git merge/push by hand.\n\
+            - Never open images or video with Read.";
+        assert!(
+            !detect_preferences(card).is_empty(),
+            "il controllo: le regole del brief hanno la forma di una preferenza"
+        );
+        assert!(looks_like_scripted_prompt(card), "il brief di una card di Topics non è la persona");
+        let bench = "Rename the function calc_total to compute_total everywhere in the shop package.\n\n\
+            Rules: work only inside the current directory; do not use the network. Finish your reply with a last \
+            line `STATUS: done` or `STATUS: failed` (failed if you could not complete or verify the task).";
+        assert!(looks_like_scripted_prompt(bench), "un compito del banco non è la persona");
+        assert!(
+            !looks_like_scripted_prompt("Work one single task at a time and finish your reply with a summary."),
+            "parole simili in un prompt vero non lo marcano"
         );
 
         // The control: the same shape, now scoped across projects, is what the
