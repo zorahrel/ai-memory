@@ -43,7 +43,12 @@ use crate::error::{WikiError, WikiResult};
 use crate::wiki::Wiki;
 
 /// Reconciliation tick interval.
-pub const RECONCILE_INTERVAL: Duration = Duration::from_secs(30);
+///
+/// The FSEvents/inotify watcher already delivers every change; this full
+/// pass is only a safety net for missed events. At 30 s it meant walking
+/// the whole wiki and re-reading it continuously (~6.5 MB/s of reads on a
+/// wiki of ~88k files), so it runs every 5 minutes instead.
+pub const RECONCILE_INTERVAL: Duration = Duration::from_secs(300);
 
 /// Debounce window for filesystem events.
 pub const DEBOUNCE_WINDOW: Duration = Duration::from_millis(300);
