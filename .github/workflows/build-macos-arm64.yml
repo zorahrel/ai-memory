@@ -1,5 +1,8 @@
 name: build-macos-arm64
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [build-macos-arm64]
 permissions:
   contents: read
 jobs:
